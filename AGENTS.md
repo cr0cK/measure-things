@@ -81,8 +81,8 @@ in `Manager`; a view draws a model inside one window.
   Interaction runs in zone pixels, stage pixels from the zone's corner; `View.toCss()` and
   `zoneHelpers()` convert. Content is drawn in the window actor's units; labels and the badge
   sit in a group scaled back to stage pixels, so text keeps its size. Lines are one device
-  pixel wide. The layout mode comes from Mutter's `scale-monitor-framebuffer` experimental
-  feature (49 and 50), which is what Mutter itself reads. Do not infer it from the St scale factor.
+  pixel wide. The layout mode comes from the monitor configuration's `layout-mode`, read from
+  `org.gnome.Mutter.DisplayConfig` (`Manager.isLogical()`), which is what Mutter itself uses. Do not infer it from the St scale factor.
 - The overlay is one stage-sized `St.Widget` for input only: the crosshair, the readout, the
   area, the hint, and load mode's highlight. It is top chrome, restacked below
   `modalDialogGroup`: reactive in edit mode, it would otherwise cover the Set settings dialog.
@@ -168,9 +168,10 @@ in `Manager`; a view draws a model inside one window.
   `BoxPointer.PopupAnimation`: each reads the other's as "animate". Use `openAtOnce()` and `closeAtOnce()`
   from `menu.js`. A menu destroyed while open runs its close animation on the destroyed menu in 51 (JS errors
   on disable): close it at once first, as `disable()` does.
-- GNOME Shell 51 has no `experimental-features` key in `org.gnome.mutter` (reading it aborts the shell): the
-  layout mode is the monitor configuration's `layout-mode` (1 logical, the default), read from
-  `org.gnome.Mutter.DisplayConfig`, as `Manager.isLogical()` does.
+- Mutter 50 ignores the `scale-monitor-framebuffer` experimental feature and is logical by default, and 51
+  dropped the `experimental-features` key (reading it aborts the shell). The layout mode is the monitor
+  configuration's `layout-mode` (1 logical, 2 physical), read from `org.gnome.Mutter.DisplayConfig` on every
+  version and refreshed on `monitors-changed`, as `Manager.isLogical()` does.
 - `PopupMenuManager` handles Escape in 51 through a `Clutter.KeyController` action on the menu actor, which
   runs before the actor's `captured-event`: a handler that must see Escape first adds its own controller
   with `add_action_full(..., CAPTURE, ...)` before `addMenu()`, as the badge menu does.
