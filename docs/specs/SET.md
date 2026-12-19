@@ -241,7 +241,7 @@ The images are mockups. Where an image and the text disagree, the text wins.
 - **CSS pixels** (default): CSS pixels at the set's browser zoom. **Device pixels**: physical screen
   pixels, at the scale Mutter draws the view's window at, as above, in both layout modes. Values are
   rounded to two decimals, without trailing zeros.
-- Layout mode comes from Mutter's `scale-monitor-framebuffer` feature, as in v0.2.
+- Layout mode comes from Mutter's `scale-monitor-framebuffer` feature, as in v0.2; GNOME Shell 51 has no such feature, so it comes from the monitor configuration's `layout-mode`.
 - Interaction steps and tolerances stay in stage pixels, as in v0.2: arrow nudges (1, or 10 with
   `Shift`), the 3-pixel drag threshold, the 4-pixel edge and handle boxes, the 6-pixel snapping
   distance, the 1-pixel minimum rectangle size, and mockup moves. The result of a gesture is

@@ -70,8 +70,17 @@ export class Manager {
             isClaimed: id => this.models.some(model => model.id === id),
             takenNames: except => this.takenNames(except),
         });
-        this._mutterSignal = this._mutterSettings.connect('changed::experimental-features',
-            () => this._syncViews());
+        // GNOME Shell 51 has no experimental-features key: its layout mode is the monitor configuration's.
+        this._hasFeatureKey = this._mutterSettings.settings_schema.has_key('experimental-features');
+        if (this._hasFeatureKey) {
+            this._mutterSignal = this._mutterSettings.connect('changed::experimental-features',
+                () => this._syncViews());
+        } else {
+            this._logical = true;
+            this._monitorsSignal = global.backend.get_monitor_manager()
+                .connect('monitors-changed', () => this._readLayoutMode());
+            this._readLayoutMode();
+        }
         this.ready = this.store.load()
             .catch(error => console.warn(`Measure Things: could not read the sets: ${error.message}`));
     }
@@ -83,13 +92,38 @@ export class Manager {
         for (const view of this.views)
             view.destroy();
         this.models = [];
-        this._mutterSettings.disconnect(this._mutterSignal);
+        if (this._hasFeatureKey)
+            this._mutterSettings.disconnect(this._mutterSignal);
+        else
+            global.backend.get_monitor_manager().disconnect(this._monitorsSignal);
+        this._destroyed = true;
         this.store.destroy();
         this._images.clear();
     }
 
     isLogical() {
-        return isLogicalLayout(this._mutterSettings.get_strv('experimental-features'));
+        if (this._hasFeatureKey)
+            return isLogicalLayout(this._mutterSettings.get_strv('experimental-features'));
+        return this._logical;
+    }
+
+    /** Reads the layout mode from the monitor configuration (GNOME Shell 51), then redraws the views. */
+    _readLayoutMode() {
+        Gio.DBus.session.call('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig',
+            'org.gnome.Mutter.DisplayConfig', 'GetCurrentState', null, null, Gio.DBusCallFlags.NONE, -1, null,
+            (connection, result) => {
+                try {
+                    const properties = connection.call_finish(result).recursiveUnpack()[3];
+                    // 1 is logical, 2 physical.
+                    const logical = properties['layout-mode'] !== 2;
+                    if (this._destroyed || logical === this._logical)
+                        return;
+                    this._logical = logical;
+                    this._syncViews();
+                } catch (error) {
+                    console.warn(`Measure Things: could not read the layout mode: ${error.message}`);
+                }
+            });
     }
 
     _changed() {

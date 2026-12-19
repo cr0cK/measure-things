@@ -6,13 +6,13 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
-import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {askConfirm, askName, closeDialogs, closeDialogsFor, dialogsOpen, editSetSettings} from './dialogs.js';
 import {formatAccelerator, formatEdited} from './format.js';
 import {Manager} from './manager.js';
+import {closeAtOnce} from './menu.js';
 import {copyToClipboard, isShown, Overlay, roleOf} from './overlay.js';
 import {ColorPicker} from './picker.js';
 import {uniqueName} from './sets.js';
@@ -100,6 +100,9 @@ export default class MeasureThingsExtension extends Extension {
         this._overlay = null;
         this._manager.destroy();
         this._manager = null;
+        // A menu destroyed while open closes with its animation, which GNOME Shell 51 then runs on the
+        // destroyed menu: close it at once first.
+        closeAtOnce(this._indicator.menu);
         this._indicator.destroy();
         this._indicator = null;
         this._settings = null;
@@ -179,7 +182,7 @@ export default class MeasureThingsExtension extends Extension {
     }
 
     _closeMenu() {
-        this._indicator.menu.close(BoxPointer.PopupAnimation.NONE);
+        closeAtOnce(this._indicator.menu);
     }
 
     _syncShortcuts() {

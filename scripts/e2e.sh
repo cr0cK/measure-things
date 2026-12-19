@@ -12,7 +12,8 @@ source "$(dirname "$0")/headless.sh"
 # folder starts with one set file, named Untitled 1 and marked migrated as v0.3 wrote it, which
 # later checks count on.
 headless_seed() {
-    gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer']"
+    # GNOME Shell 51 has no such key and is logical by default.
+    gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer']" 2>/dev/null || true
     mkdir -p "$XDG_DATA_HOME/measure-things/sets"
     cat > "$XDG_DATA_HOME/measure-things/sets/0b5e7b3e-5c1d-4e0e-9a55-3f1f5a0c2d11.json" <<'JSON'
 {
@@ -907,6 +908,8 @@ shell_eval "const workspaces = global.workspace_manager;
 expect "$E2E.view('Page').selectedId" null 'leaving the workspace clears the selection'
 shell_eval "global.workspace_manager.get_workspace_by_index(0).activate(global.get_current_time())" >/dev/null
 wait_for "$E2E.win('Page').get_compositor_private().visible"
+# GNOME Shell 51 holds a grab of its own while the workspace switch animates, and eats the key.
+wait_for "Main.modalCount === 1"
 press_keys Escape
 
 # Loading a set onto a window that shows another set adds a view there.
@@ -2483,8 +2486,9 @@ shell_eval "$MANAGER.removeFromScreen($E2E.model('Border')); $E2E.win('Border').
 wait_for "!$E2E.win('Border')"
 
 # The warnings the checks above provoke on purpose: a mockup image that went away, a trash that does
-# not exist, a file path that is a directory, and a file that cannot be removed.
-if grep -vE 'Measure Things: could not (load the mockup|move .* to the trash|save|remove)' "$WORK/shell.log" |
+# not exist, a file path that is a directory, and a file that cannot be removed. GNOME Shell 51
+# itself logs an error for the crash guard file it finds missing after startup.
+if grep -vE 'Measure Things: could not (load the mockup|move .* to the trash|save|remove)|gnome-shell-disable-extensions' "$WORK/shell.log" |
     grep -E -A4 'JS (ERROR|WARNING)|Exception in callback|Measure Things:'; then
     echo 'FAIL the shell logged JavaScript errors'
     FAILURES=$((FAILURES + 1))

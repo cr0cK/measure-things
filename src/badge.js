@@ -2,10 +2,10 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {closeAtOnce, openAtOnce} from './menu.js';
 import {MAX_NAME_LENGTH, TOLERANCES} from './sets.js';
 
 const TOLERANCE_LABELS = {low: 'Low', medium: 'Medium', high: 'High'};
@@ -40,9 +40,10 @@ export class BadgeMenu {
         this.menu.actor.add_style_class_name('measure-things-badge-menu');
         Main.uiGroup.add_child(this.menu.actor);
         // Escape on the name entry leaves it, and on a confirmation that asks for it cancels the
-        // confirmation, not the menu. The menu manager closes the menu on Escape from the same
-        // signal, so this is connected first. A press anywhere in the menu but the entry ends the
-        // edit, before the item under it handles the click.
+        // confirmation, not the menu. The menu manager closes the menu on Escape too, so this runs
+        // first: from the actor's captured-event on GNOME Shell 49 and 50, and from a key controller
+        // added before the manager's own on 51, which moved its key handling to one. A press anywhere
+        // in the menu but the entry ends the edit, before the item under it handles the click.
         this.menu.actor.connect('captured-event', (_actor, event) => {
             const type = event.type();
             if (type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.TOUCH_BEGIN) {
@@ -53,15 +54,14 @@ export class BadgeMenu {
             }
             if (type !== Clutter.EventType.KEY_PRESS || event.get_key_symbol() !== Clutter.KEY_Escape)
                 return Clutter.EVENT_PROPAGATE;
-            if (this._nameEntry) {
-                this._endNameEdit(false);
-                return Clutter.EVENT_STOP;
-            }
-            if (!this._confirmRow || !this._escapeCancels)
-                return Clutter.EVENT_PROPAGATE;
-            this._confirmRow.destroy();
-            return Clutter.EVENT_STOP;
+            return this._onEscape();
         });
+        if (Clutter.KeyController) {
+            const keys = new Clutter.KeyController();
+            keys.connect('key-press', () =>
+                (keys.get_key()[1] === Clutter.KEY_Escape ? this._onEscape() : Clutter.EVENT_PROPAGATE));
+            this.menu.actor.add_action_full('measure-things-escape', Clutter.EventPhase.CAPTURE, keys);
+        }
         this._menuManager = new PopupMenu.PopupMenuManager(view.badgeActor);
         this._menuManager.addMenu(this.menu);
         if (view.isMain)
@@ -297,6 +297,18 @@ export class BadgeMenu {
         return count === 0 ? 'Unlinked' : `Unlinked · ${localChanges(count)}`;
     }
 
+    /** Escape: leaves the name entry, or cancels a confirmation that asks for it; else the menu closes. */
+    _onEscape() {
+        if (this._nameEntry) {
+            this._endNameEdit(false);
+            return Clutter.EVENT_STOP;
+        }
+        if (!this._confirmRow || !this._escapeCancels)
+            return Clutter.EVENT_PROPAGATE;
+        this._confirmRow.destroy();
+        return Clutter.EVENT_STOP;
+    }
+
     /** Brings the header and the unlinked-only item up to date after linking changes. */
     _refresh() {
         this._subtitle.text = this._status();
@@ -307,7 +319,7 @@ export class BadgeMenu {
     _removeCopy(view) {
         if (view.linked || view.local.localChanges === 0) {
             this._manager.removeCopy(view);
-            this.menu?.close(BoxPointer.PopupAnimation.NONE);
+            closeAtOnce(this.menu);
             return;
         }
         this._confirm(`Remove this copy? Its ${localChanges(view.local.localChanges)} will be lost.`,
@@ -337,7 +349,7 @@ export class BadgeMenu {
             });
             button.connect('clicked', () => {
                 action();
-                this.menu?.close(BoxPointer.PopupAnimation.NONE);
+                closeAtOnce(this.menu);
             });
             buttons.add_child(button);
         }
@@ -369,7 +381,7 @@ export class BadgeMenu {
     }
 
     open() {
-        this.menu.open(BoxPointer.PopupAnimation.NONE);
+        openAtOnce(this.menu);
     }
 
     /**
@@ -378,13 +390,13 @@ export class BadgeMenu {
      */
     close({apply = false} = {}) {
         this._endNameEdit(apply, {keepFocus: false});
-        this.menu?.close(BoxPointer.PopupAnimation.NONE);
+        closeAtOnce(this.menu);
         this.destroy();
     }
 
     /** Closes the menu from inside one of its items: it is destroyed once the click is handled. */
     dismiss() {
-        this.menu?.close(BoxPointer.PopupAnimation.NONE);
+        closeAtOnce(this.menu);
     }
 
     destroy() {
