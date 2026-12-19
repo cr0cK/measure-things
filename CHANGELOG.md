@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/cr0cK/measure-things/compare/v0.5.0...v0.6.0) (2026-12-19)
+
+
+### Added
+
+* support GNOME Shell 51 ([#51](https://github.com/cr0cK/measure-things/issues/51)) ([3066081](https://github.com/cr0cK/measure-things/commit/306608109a4cf4c4f9cc07ef3fd8f62e2361e507))
+
 ## [0.5.0](https://github.com/cr0cK/measure-things/compare/v0.4.0...v0.5.0) (2026-11-10)
 
 
