@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI agents working on Measure Things, a GNOME Shell 49 and 50 extension with measuring tools
+Guidance for AI agents working on Measure Things, a GNOME Shell 49, 50 and 51 extension with measuring tools
 for web and UI work: guides, measuring rectangles, area measuring with snapping, a column grid, a
 mockup image, and a color picker, drawn on windows and kept in saved sets. Read CONTRIBUTING.md for the human workflow; this file holds what the code does not
 tell you.
@@ -23,7 +23,8 @@ new `src/*.js` modules on its own.
 | `src/mockup.js` | Mockup images, loaded once per file |
 | `src/snapshot.js` | Still capture of the screen, read by areas and lines on demand |
 | `src/picker.js` | Modal color picker with its loupe |
-| `src/cursor.js` | Pointer cursor over an actor, across the GNOME 49 and 50 APIs |
+| `src/menu.js` | Opening and closing a menu without animation, across the GNOME 49, 50 and 51 arguments |
+| `src/cursor.js` | Pointer cursor over an actor, across the GNOME 49, 50 and 51 APIs |
 | `src/prefs.js` | Adwaita preferences window; every row writes its setting directly. Its list of edit mode keys mirrors `_onKeyPress()` in `overlay.js`: change both together |
 | `src/geometry.js` | Helper storage, hit testing, drag math, grid layout, pixel units (pure) |
 | `src/zones.js` | Zone geometry, targeting among the views of a window, badge placement (pure) |
@@ -80,8 +81,8 @@ in `Manager`; a view draws a model inside one window.
   Interaction runs in zone pixels, stage pixels from the zone's corner; `View.toCss()` and
   `zoneHelpers()` convert. Content is drawn in the window actor's units; labels and the badge
   sit in a group scaled back to stage pixels, so text keeps its size. Lines are one device
-  pixel wide. The layout mode comes from Mutter's `scale-monitor-framebuffer` experimental
-  feature, which is what Mutter itself reads. Do not infer it from the St scale factor.
+  pixel wide. The layout mode comes from the monitor configuration's `layout-mode`, read from
+  `org.gnome.Mutter.DisplayConfig` (`Manager.isLogical()`), which is what Mutter itself uses. Do not infer it from the St scale factor.
 - The overlay is one stage-sized `St.Widget` for input only: the crosshair, the readout, the
   area, the hint, and load mode's highlight. It is top chrome, restacked below
   `modalDialogGroup`: reactive in edit mode, it would otherwise cover the Set settings dialog.
@@ -163,6 +164,19 @@ in `Manager`; a view draws a model inside one window.
 - A child of a vertical `St.BoxLayout` stretches to the widest sibling unless its `x_align` is set.
 - Opacity percentages convert with `Math.round(percent * 255 / 100)`: `percent * 2.55` is a
   hair below .5 for 50 and rounds down.
+- GNOME Shell 51 takes a menu's `open()` and `close()` argument as `{animate}`, where 49 and 50 take a
+  `BoxPointer.PopupAnimation`: each reads the other's as "animate". Use `openAtOnce()` and `closeAtOnce()`
+  from `menu.js`. A menu destroyed while open runs its close animation on the destroyed menu in 51 (JS errors
+  on disable): close it at once first, as `disable()` does.
+- Mutter 50 ignores the `scale-monitor-framebuffer` experimental feature and is logical by default, and 51
+  dropped the `experimental-features` key (reading it aborts the shell). The layout mode is the monitor
+  configuration's `layout-mode` (1 logical, 2 physical), read from `org.gnome.Mutter.DisplayConfig` on every
+  version and refreshed on `monitors-changed`, as `Manager.isLogical()` does.
+- `PopupMenuManager` handles Escape in 51 through a `Clutter.KeyController` action on the menu actor, which
+  runs before the actor's `captured-event`: a handler that must see Escape first adds its own controller
+  with `add_action_full(..., CAPTURE, ...)` before `addMenu()`, as the badge menu does.
+- GNOME Shell 51 holds a modal grab while a workspace switch animates and drops the keys sent meanwhile:
+  the e2e test waits for `Main.modalCount` to settle.
 - `Meta.Cursor` uses CSS cursor names (`POINTER`, not `POINTING_HAND`). An unknown name is
   `undefined`, and `set_cursor(undefined)` aborts the whole shell.
 - `Clutter.Actor` has write-only `actions`, `constraints`, and `effect` properties: a JS field

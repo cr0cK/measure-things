@@ -88,7 +88,7 @@ Edit mode acts on the view under the pointer: the smallest zone there. A press o
 
 ## Requirements
 
-- GNOME Shell 49 or 50 on Wayland
+- GNOME Shell 49, 50 or 51 on Wayland
 
 ## Install
 

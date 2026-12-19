@@ -2,7 +2,6 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {isLogicalLayout} from './geometry.js';
 import {History} from './history.js';
 import {noticeFor} from './library.js';
 import {ImageCache} from './mockup.js';
@@ -42,7 +41,6 @@ const mockupNotices = new Set();
 export class Manager {
     constructor(settings, {onChanged, onSetClosing = () => {}}) {
         this._settings = settings;
-        this._mutterSettings = new Gio.Settings({schema_id: 'org.gnome.mutter'});
         this._onChanged = onChanged;
         this._images = new ImageCache();
         this.models = [];
@@ -70,8 +68,12 @@ export class Manager {
             isClaimed: id => this.models.some(model => model.id === id),
             takenNames: except => this.takenNames(except),
         });
-        this._mutterSignal = this._mutterSettings.connect('changed::experimental-features',
-            () => this._syncViews());
+        // The layout mode is the monitor configuration's: Mutter 50 ignores the experimental feature
+        // and 51 dropped its key. Logical until the first answer, as 50 and 51 are by default.
+        this._logical = true;
+        this._monitorsSignal = global.backend.get_monitor_manager()
+            .connect('monitors-changed', () => this._readLayoutMode());
+        this._readLayoutMode();
         this.ready = this.store.load()
             .catch(error => console.warn(`Measure Things: could not read the sets: ${error.message}`));
     }
@@ -83,13 +85,33 @@ export class Manager {
         for (const view of this.views)
             view.destroy();
         this.models = [];
-        this._mutterSettings.disconnect(this._mutterSignal);
+        global.backend.get_monitor_manager().disconnect(this._monitorsSignal);
+        this._destroyed = true;
         this.store.destroy();
         this._images.clear();
     }
 
     isLogical() {
-        return isLogicalLayout(this._mutterSettings.get_strv('experimental-features'));
+        return this._logical;
+    }
+
+    /** Reads the layout mode from the monitor configuration, then redraws the views if it changed. */
+    _readLayoutMode() {
+        Gio.DBus.session.call('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig',
+            'org.gnome.Mutter.DisplayConfig', 'GetCurrentState', null, null, Gio.DBusCallFlags.NONE, -1, null,
+            (connection, result) => {
+                try {
+                    const properties = connection.call_finish(result).recursiveUnpack()[3];
+                    // 1 is logical, 2 physical.
+                    const logical = properties['layout-mode'] !== 2;
+                    if (this._destroyed || logical === this._logical)
+                        return;
+                    this._logical = logical;
+                    this._syncViews();
+                } catch (error) {
+                    console.warn(`Measure Things: could not read the layout mode: ${error.message}`);
+                }
+            });
     }
 
     _changed() {

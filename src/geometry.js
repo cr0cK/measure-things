@@ -242,11 +242,6 @@ export function monitorAt(monitors, x, y) {
     return best;
 }
 
-/** Whether Mutter lays monitors out in logical pixels, from its experimental features. */
-export function isLogicalLayout(experimentalFeatures) {
-    return experimentalFeatures.includes('scale-monitor-framebuffer');
-}
-
 /** A helper with every coordinate multiplied by `factor`, then passed through `round`. */
 export function scaleHelper(helper, factor, round = value => value) {
     const scaled = {...helper};

@@ -13,7 +13,6 @@ import {
     hitTest,
     highestScaleMonitor,
     isInZone,
-    isLogicalLayout,
     monitorAt,
     pixelBox,
     rectangleGaps,
@@ -118,12 +117,6 @@ test('centers a grid capped by its max width', () => {
 
 test('returns no columns when gutters and margins fill the width', () => {
     assert.deepEqual(columnGrid({width: 100, columns: 12, gutter: 10, margin: 0, maxWidth: 0}), []);
-});
-
-test('reads the layout mode from Mutter experimental features', () => {
-    assert.equal(isLogicalLayout(['scale-monitor-framebuffer', 'xwayland-native-scaling']), true);
-    assert.equal(isLogicalLayout(['xwayland-native-scaling']), false);
-    assert.equal(isLogicalLayout([]), false);
 });
 
 test('finds the monitor under a point, or the nearest one', () => {
